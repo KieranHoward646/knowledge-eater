@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>知识沉淀 · 思考问题的层级决定成就</title>
+<!--
+  ============================================================
+  知识沉淀 HTML 模板（浅色 + 暖色 + 毛玻璃 + 响应式）
+  填充规则见 references/html-template.md
+  可视化：纯 HTML/CSS（思维导图树 + 流程图步骤条），
+           零依赖、零图片生成、不占内存，禁止用 mermaid / 图片生成代码
+  ============================================================
+-->
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg1: #FFF8F0;
+    --bg2: #FFEFE0;
+    --bg3: #FFF3E6;
+    --ink: #4A3728;          /* 暖棕：正文 */
+    --ink-soft: #8A7565;     /* 次要文字 */
+    --accent: #F08A4B;       /* 暖橙：强调 */
+    --coral: #FF7A5C;        /* 珊瑚：次强调 */
+    --cream: #FFD89B;        /* 奶油黄 */
+    --peach: #FFB4A2;        /* 浅桃 */
+    --glass: rgba(255, 255, 255, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.6);
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    background: linear-gradient(160deg, var(--bg1) 0%, var(--bg2) 48%, var(--bg3) 100%);
+    background-attachment: fixed;
+    min-height: 100vh;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+                 "Microsoft YaHei", "Segoe UI", sans-serif;
+    font-size: 16px;
+    line-height: 1.75;
+    padding: 32px 16px 48px;
+  }
+
+  .container { max-width: 860px; margin: 0 auto; }
+
+  /* 毛玻璃卡片 */
+  .glass {
+    background: var(--glass);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid var(--glass-border);
+    border-radius: 20px;
+    box-shadow: 0 8px 32px rgba(240, 138, 75, 0.10);
+    padding: 28px 30px;
+    margin-bottom: 20px;
+  }
+
+  /* 顶部 Hero */
+  .hero { text-align: center; padding: 40px 30px 34px; }
+  .badge {
+    display: inline-block;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--coral);
+    background: rgba(255, 122, 92, 0.12);
+    border: 1px solid rgba(255, 122, 92, 0.25);
+    border-radius: 999px;
+    padding: 4px 14px;
+    margin-bottom: 16px;
+    letter-spacing: 1px;
+  }
+  .hero h1 {
+    font-size: clamp(22px, 4.2vw, 30px);
+    font-weight: 600;
+    line-height: 1.4;
+    margin-bottom: 12px;
+    color: var(--ink);
+  }
+  .hero .meta { font-size: 13px; color: var(--ink-soft); margin-bottom: 18px; }
+  .hero .summary {
+    display: inline-block;
+    font-size: 15px;
+    color: var(--accent);
+    background: rgba(240, 138, 75, 0.08);
+    border-left: 3px solid var(--accent);
+    border-radius: 6px;
+    padding: 8px 16px;
+    max-width: 620px;
+  }
+
+  /* 区块标题 */
+  h2 {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  h2::before {
+    content: "";
+    width: 6px; height: 20px;
+    background: linear-gradient(var(--accent), var(--coral));
+    border-radius: 3px;
+  }
+
+  /* 核心要点 */
+  .points { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+  .points li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 16px;
+    background: rgba(255, 255, 255, 0.4);
+    border-radius: 12px;
+  }
+  .points .num {
+    flex: 0 0 auto;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--coral));
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+    margin-top: 2px;
+  }
+  .points .txt { font-size: 15px; }
+
+  /* 知识框架概念 */
+  .concepts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 22px; }
+  .concept {
+    padding: 16px;
+    background: rgba(255, 255, 255, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-radius: 14px;
+  }
+  .concept .name { font-size: 15px; font-weight: 600; color: var(--ink); margin-bottom: 4px; }
+  .concept .exp { font-size: 13px; color: var(--ink-soft); margin-bottom: 6px; }
+  .concept .rel { font-size: 12px; color: var(--coral); }
+  .overview {
+    font-size: 14px; color: var(--ink-soft);
+    background: rgba(255, 216, 155, 0.25);
+    border-radius: 10px; padding: 12px 16px; margin-bottom: 8px;
+  }
+
+  /* 实操步骤 */
+  .steps { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .steps li {
+    display: flex; gap: 14px; align-items: flex-start;
+    padding: 14px 16px;
+    background: rgba(255, 255, 255, 0.4);
+    border-radius: 12px;
+  }
+  .steps .stepno {
+    flex: 0 0 auto;
+    min-width: 26px; height: 26px;
+    border-radius: 8px;
+    background: var(--cream);
+    color: var(--ink);
+    font-size: 14px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .steps .body .act { font-size: 15px; font-weight: 600; color: var(--ink); }
+  .steps .body .det { font-size: 14px; color: var(--ink); margin-top: 2px; }
+  .steps .body .cau { font-size: 12px; color: var(--coral); margin-top: 4px; }
+
+  /* 可视化：纯 HTML/CSS，零依赖、零图片生成 */
+  .mindmap { text-align: center; margin: 22px 0 6px; }
+  .mm-root {
+    display: inline-block;
+    background: linear-gradient(135deg, var(--accent), var(--coral));
+    color: #fff;
+    font-weight: 600;
+    padding: 10px 26px;
+    border-radius: 999px;
+    font-size: 15px;
+    box-shadow: 0 4px 14px rgba(240, 138, 75, 0.25);
+  }
+  .mm-branches {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 22px;
+  }
+  .mm-branch { flex: 1 1 150px; max-width: 210px; position: relative; padding-top: 14px; }
+  .mm-branch::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 50%;
+    width: 2px; height: 14px;
+    background: var(--accent);
+  }
+  .mm-branch::after {
+    content: "";
+    position: absolute;
+    top: 10px; left: 50%;
+    transform: translateX(-50%);
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--coral);
+  }
+  .mm-card {
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    border-radius: 12px;
+    padding: 12px 14px;
+    height: 100%;
+  }
+  .mm-name { font-weight: 600; font-size: 14px; color: var(--ink); }
+  .mm-exp { font-size: 12px; color: var(--ink-soft); margin-top: 4px; line-height: 1.5; }
+
+  .flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 22px 0 6px;
+  }
+  .flow-step {
+    display: flex; align-items: center; gap: 7px;
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px solid rgba(240, 138, 75, 0.35);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .fs-no {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: var(--cream);
+    color: var(--ink);
+    font-size: 12px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .flow-arrow { color: var(--accent); font-size: 18px; font-weight: 600; }
+  .caption { text-align: center; font-size: 12px; color: var(--ink-soft); margin-top: 12px; }
+
+  /* 应用场景 */
+  .scenes { display: flex; flex-direction: column; gap: 14px; }
+  .scene {
+    padding: 18px 20px;
+    background: rgba(255, 255, 255, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-radius: 14px;
+  }
+  .scene .sc-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .scene .sc-name { font-size: 15px; font-weight: 600; color: var(--ink); }
+  .scene .sc-target {
+    font-size: 12px; color: var(--coral);
+    background: rgba(255, 122, 92, 0.10);
+    border-radius: 999px; padding: 2px 10px;
+  }
+  .scene .sc-usage { font-size: 13px; color: var(--accent); margin-bottom: 8px; }
+  .scene .sc-steps { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+  .scene .sc-steps li { font-size: 14px; padding-left: 18px; position: relative; }
+  .scene .sc-steps li::before { content: "▸"; position: absolute; left: 2px; color: var(--accent); }
+
+  footer {
+    text-align: center;
+    font-size: 12px;
+    color: var(--ink-soft);
+    margin-top: 8px;
+    padding: 8px 0;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+
+  /* 手机竖屏 */
+  @media (max-width: 640px) {
+    body { font-size: 14px; padding: 16px 12px 32px; }
+    .glass { padding: 20px 18px; border-radius: 16px; }
+    .hero { padding: 28px 18px 24px; }
+    .points li { padding: 10px 12px; }
+    .points .txt { font-size: 14px; }
+    .concepts { grid-template-columns: 1fr; }
+    .steps li { padding: 12px; }
+    .scene { padding: 14px 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header class="glass hero">
+    <span class="badge">知识沉淀</span>
+    <h1>为什么智商差不多，最后只有极少数人成为马斯克、黄仁勋、任正非？</h1>
+    <div class="meta">AI时代我的人生下半场（席春迎博士） · 2026-08-17</div>
+    <p class="summary">思考问题的层级决定成就上限，适合创业者与管理层</p>
+  </header>
+
+  <section class="glass">
+    <h2>核心要点</h2>
+    <ul class="points">
+      <li><span class="num">1</span><span class="txt">拉开人与人差距的不是智商或能力，而是思考问题的层级</span></li>
+      <li><span class="num">2</span><span class="txt">汉明《你和你的研究》：研究不重要的问题，就不可能做出重要成果</span></li>
+      <li><span class="num">3</span><span class="txt">优秀企业家关注产业演进、AI 重构、第二增长曲线等未来问题，而非眼前经营事务</span></li>
+      <li><span class="num">4</span><span class="txt">机会只奖励长期准备的人——他们脑中始终装着十几个重要问题</span></li>
+      <li><span class="num">5</span><span class="txt">AI 时代稀缺的是「定义问题的能力」，而非「知道答案的能力」</span></li>
+      <li><span class="num">6</span><span class="txt">决定一个人高度的，是长期把时间投入到哪些问题上</span></li>
+    </ul>
+  </section>
+
+  <section class="glass">
+    <h2>知识框架</h2>
+    <div class="concepts">
+      <div class="concept">
+        <div class="name">问题层级</div>
+        <div class="exp">把时间投入「眼前 / 年度 / 未来十年」的不同层级</div>
+        <div class="rel">决定一个人的成就上限</div>
+      </div>
+      <div class="concept">
+        <div class="name">重要问题</div>
+        <div class="exp">不研究重要问题，就无法做出重要成果</div>
+        <div class="rel">是「问题层级」最高层级的内核</div>
+      </div>
+      <div class="concept">
+        <div class="name">长期准备</div>
+        <div class="exp">脑中常备十几个重要问题，新事物出现时能立刻判断价值</div>
+        <div class="rel">是抓住机会的前提</div>
+      </div>
+      <div class="concept">
+        <div class="name">定义问题的能力</div>
+        <div class="exp">AI 拉平知识差距后，提出正确问题比知道答案更稀缺</div>
+        <div class="rel">是「重要问题」的 AI 时代升级形态</div>
+      </div>
+    </div>
+    <p class="overview">以「问题层级」为主线：层级越高越重要；「长期准备」是把思考聚焦在高层级问题的能力；「定义问题的能力」是这一能力在 AI 时代的稀缺化体现。</p>
+    <div class="mindmap">
+      <div class="mm-root">问题层级决定成就</div>
+      <div class="mm-branches">
+        <div class="mm-branch">
+          <div class="mm-card"><div class="mm-name">问题层级</div><div class="mm-exp">把时间投入眼前 / 年度 / 未来十年的不同层级</div></div>
+        </div>
+        <div class="mm-branch">
+          <div class="mm-card"><div class="mm-name">重要问题</div><div class="mm-exp">不研究重要问题，就无法做出重要成果</div></div>
+        </div>
+        <div class="mm-branch">
+          <div class="mm-card"><div class="mm-name">长期准备</div><div class="mm-exp">脑中常备十几个重要问题，新事物出现能立刻判断价值</div></div>
+        </div>
+        <div class="mm-branch">
+          <div class="mm-card"><div class="mm-name">定义问题的能力</div><div class="mm-exp">AI 拉平知识差距后，提出正确问题比知道答案更稀缺</div></div>
+        </div>
+      </div>
+    </div>
+    <p class="caption">图① 问题层级决定成就</p>
+  </section>
+
+  <section class="glass">
+    <h2>实操指南</h2>
+    <ul class="steps">
+      <li>
+        <span class="stepno">1</span>
+        <span class="body">
+          <div class="act">盘点自己的问题清单</div>
+          <div class="det">列出每周花时间最多的问题，判断它们属于「眼前 / 年度 / 未来十年」哪个层级</div>
+          <div class="cau">注意：大多数人会发现 90% 时间耗在眼前问题上</div>
+        </span>
+      </li>
+      <li>
+        <span class="stepno">2</span>
+        <span class="body">
+          <div class="act">建立「重要问题库」</div>
+          <div class="det">写下 10 个所在领域未来 5~10 年仍然重要的问题，长期挂在脑中</div>
+          <div class="cau">注意：问题要大到值得持续思考，不是临时任务</div>
+        </span>
+      </li>
+      <li>
+        <span class="stepno">3</span>
+        <span class="body">
+          <div class="act">用新事物检验问题</div>
+          <div class="det">每当新技术、新趋势出现，问自己：它能否推进问题库里的某个重要问题</div>
+          <div class="cau">注意：判断要快，机会不等人</div>
+        </span>
+      </li>
+      <li>
+        <span class="stepno">4</span>
+        <span class="body">
+          <div class="act">调整投入重心</div>
+          <div class="det">把时间从眼前事务逐步往未来问题倾斜，哪怕先每周留出固定时间</div>
+          <div class="cau">注意：眼前事务不会消失，需要刻意取舍</div>
+        </span>
+      </li>
+    </ul>
+    <div class="flow">
+      <div class="flow-step"><span class="fs-no">1</span>盘点自己的问题清单</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step"><span class="fs-no">2</span>建立重要问题库</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step"><span class="fs-no">3</span>用新事物检验问题</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step"><span class="fs-no">4</span>调整投入重心</div>
+    </div>
+    <p class="caption">图② 站在重要问题旁的四个步骤</p>
+  </section>
+
+  <section class="glass">
+    <h2>应用场景</h2>
+    <div class="scenes">
+      <div class="scene">
+        <div class="sc-head">
+          <span class="sc-name">年度规划时，不知该把精力押在哪件事上</span>
+          <span class="sc-target">管理者 / 创业者</span>
+        </div>
+        <div class="sc-usage">用「问题层级」给所有待办事项分层，优先保障高层级问题的时间</div>
+        <ul class="sc-steps">
+          <li>把明年所有目标按「眼前 / 年度 / 未来十年」三级分层</li>
+          <li>找出属于「未来十年」的那 1~2 件事</li>
+          <li>为它固定每周时间块，其余事务尽量授权或简化</li>
+        </ul>
+      </div>
+      <div class="scene">
+        <div class="sc-head">
+          <span class="sc-name">刷到行业新趋势，纠结要不要跟进</span>
+          <span class="sc-target">职场人</span>
+        </div>
+        <div class="sc-usage">用「重要问题库」快速判断新事物价值，避免盲目跟风</div>
+        <ul class="sc-steps">
+          <li>建立自己的 10 个重要问题清单</li>
+          <li>遇到新趋势问：它能推进我哪个问题</li>
+          <li>能推进才投入，否则不碰</li>
+        </ul>
+      </div>
+      <div class="scene">
+        <div class="sc-head">
+          <span class="sc-name">AI 时代担心自己会被替代</span>
+          <span class="sc-target">知识工作者</span>
+        </div>
+        <div class="sc-usage">把重心从「知道答案」转向「定义问题」，建立差异化壁垒</div>
+        <ul class="sc-steps">
+          <li>识别工作中哪些是「可被 AI 替代的答案」</li>
+          <li>转而练习「提出正确问题」</li>
+          <li>把时间投入 AI 无法替你决定的方向选择</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    原文出处：AI时代我的人生下半场（席春迎博士），经腾讯新闻转载 · 本内容仅供个人学习研究
+  </footer>
+
+</div>
+
+</body>
+</html>
