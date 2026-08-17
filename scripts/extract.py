@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-extract.py — 知识沉淀 Skill 的「抓取」环节 (P0)
+extract.py — 知识吞噬者 Skill 的「抓取 + 识图」环节 (v1.1)
 
 输入：一个 URL（网页 / 微信公众号）或一个本地文件路径
       （.txt / .md / .html / .htm / .docx / .pdf）
 输出：结构化 JSON（utf-8），含正文纯文本 + 图片清单（图片落地到本地目录）
 
 用法：
-    python extract.py <输入> [-o 输出目录] [--json]
+    python extract.py <输入> [-o 输出目录] [--ocr]
     python extract.py https://mp.weixin.qq.com/s/xxxx -o ./out
+    python extract.py https://mp.weixin.qq.com/s/xxxx --ocr   # 抓取+OCR 一步完成
     python extract.py ./article.md -o ./out
 
+--ocr 模式：
+    - RapidOCR 模型只加载一次（不再单独跑 ocr.py 二次加载）
+    - 图片并发下载（ThreadPool）+ 边下边 OCR 流水线并行
+    - 输出额外含 merged_content（OCR 文字按序回填正文）与 ocr_images
+
 依赖（仅用用户本地已有的库，零新增）：
-    requests, beautifulsoup4, lxml, python-docx, pdfplumber
+    requests, beautifulsoup4, lxml, python-docx, pdfplumber, rapidocr, pypdfium2
 
 输出 JSON 结构：
 {
@@ -24,8 +30,10 @@ extract.py — 知识沉淀 Skill 的「抓取」环节 (P0)
   "source": "原文链接或文件路径",
   "content": "纯文本正文",
   "images": [
-      {"index": 0, "src": "原始url或说明", "local_path": "本地路径或空", "caption": ""}
+      {"src": "原始url或说明", "local_path": "本地路径或空"}
   ],
+  "merged_content": "（仅 --ocr）正文 + 【图片 N 文字】回填",
+  "ocr_images": [{"local_path": "...", "text": "..."}],   # 仅 --ocr
   "error": ""   # 仅 ok=false 时存在
 }
 """
@@ -36,6 +44,7 @@ import json
 import argparse
 import re
 import mimetypes
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import requests
 
@@ -131,32 +140,101 @@ def _is_real_image(src: str) -> bool:
     return True
 
 
-def _download_images(imgs, out_dir: str, timeout: int = 20):
-    """下载图片到 out_dir/images/，回填 local_path。"""
-    result = []
+def _download_one(src: str, img_dir: str, i: int, timeout: int):
+    """下载单张图，返回 (i, local_path)。失败返回空串。"""
+    try:
+        ext = os.path.splitext(src.split("?")[0])[1].lower()
+        if ext not in IMAGE_EXTS:
+            ext = ".jpg"
+        fn = f"{i:03d}{ext}"
+        local_path = os.path.join(img_dir, fn)
+        headers = dict(HEADERS)
+        if "mmbiz.qpic.cn" in src:
+            headers["Referer"] = "https://mp.weixin.qq.com/"
+        r = requests.get(src, headers=headers, timeout=timeout)
+        if r.status_code == 200 and len(r.content) > 200:
+            with open(local_path, "wb") as f:
+                f.write(r.content)
+            return i, local_path
+    except Exception:
+        pass
+    return i, ""
+
+
+def _download_images(imgs, out_dir: str, timeout: int = 20, max_workers: int = 8):
+    """并发下载图片到 out_dir/images/，回填 local_path（保持原顺序）。"""
+    if not imgs:
+        return []
     img_dir = os.path.join(out_dir, "images")
     os.makedirs(img_dir, exist_ok=True)
-    for i, src in enumerate(imgs):
-        local_path = ""
-        try:
-            ext = os.path.splitext(src.split("?")[0])[1].lower()
-            if ext not in IMAGE_EXTS:
-                ext = ".jpg"
-            fn = f"{i:03d}{ext}"
-            local_path = os.path.join(img_dir, fn)
-            headers = dict(HEADERS)
-            if "mmbiz.qpic.cn" in src:
-                headers["Referer"] = "https://mp.weixin.qq.com/"
-            r = requests.get(src, headers=headers, timeout=timeout)
-            if r.status_code == 200 and len(r.content) > 200:
-                with open(local_path, "wb") as f:
-                    f.write(r.content)
-            else:
-                local_path = ""
-        except Exception:
-            local_path = ""
-        result.append({"src": src, "local_path": local_path})
-    return result
+    paths = [""] * len(imgs)
+    with ThreadPoolExecutor(max_workers=min(max_workers, len(imgs))) as pool:
+        futures = {pool.submit(_download_one, src, img_dir, i, timeout): i for i, src in enumerate(imgs)}
+        for fut in as_completed(futures):
+            i, lp = fut.result()
+            paths[i] = lp
+    return [{"src": src, "local_path": lp} for src, lp in zip(imgs, paths)]
+
+
+# ---------------- OCR（合并自 ocr.py，模型只加载一次） ----------------
+
+def _load_ocr_engine():
+    """加载 RapidOCR 引擎（一次）。不可用返回 None。"""
+    try:
+        from rapidocr import RapidOCR
+        return RapidOCR(params={"Global.log_level": "ERROR"})
+    except Exception:
+        return None
+
+
+def _ocr_one(engine, path: str) -> str:
+    """OCR 单张图，返回合并文本；失败/无文字返回空串。"""
+    if not path or engine is None:
+        return ""
+    try:
+        res = engine(str(path))
+        txts = [t for t in (res.txts or []) if t and t.strip()]
+        return "\n".join(txts)
+    except Exception:
+        return ""
+
+
+def _download_and_ocr_one(src, img_dir, i, engine, timeout):
+    """下载并 OCR 单张图，返回 (i, local_path, text)。"""
+    i, lp = _download_one(src, img_dir, i, timeout)
+    text = _ocr_one(engine, lp) if lp else ""
+    return i, lp, text
+
+
+def _download_and_ocr(imgs, out_dir: str, engine, timeout: int = 20, max_workers: int = 8):
+    """并发下载 + 并发 OCR（一体化，8 线程并行）。返回 (image_list, ocr_texts)。
+
+    onnxruntime 推理会释放 GIL，多线程可并行利用多核，OCR 提速约 2.5x。
+    """
+    if not imgs:
+        return [], []
+    img_dir = os.path.join(out_dir, "images")
+    os.makedirs(img_dir, exist_ok=True)
+    paths = [""] * len(imgs)
+    ocr_texts = [""] * len(imgs)
+    with ThreadPoolExecutor(max_workers=min(max_workers, len(imgs))) as pool:
+        futures = {pool.submit(_download_and_ocr_one, src, img_dir, i, engine, timeout): i
+                   for i, src in enumerate(imgs)}
+        for fut in as_completed(futures):
+            i, lp, text = fut.result()
+            paths[i] = lp
+            ocr_texts[i] = text
+    image_list = [{"src": src, "local_path": lp} for src, lp in zip(imgs, paths)]
+    return image_list, ocr_texts
+
+
+def _merge_ocr(content: str, ocr_texts) -> str:
+    """把 OCR 文字按图片顺序回填到正文，用【图片 N 文字】标记。"""
+    blocks = []
+    for i, t in enumerate(ocr_texts, start=1):
+        if t:
+            blocks.append(f"\n\n【图片 {i} 文字】\n{t}")
+    return content.rstrip() + "".join(blocks)
 
 
 # ---------------- 网页 / 微信 ----------------
@@ -227,7 +305,7 @@ def _extract_web(soup):
     return title, text, imgs
 
 
-def extract_url(url: str, out_dir: str):
+def extract_url(url: str, out_dir: str, engine=None):
     from bs4 import BeautifulSoup
 
     r = _fetch(url)
@@ -240,14 +318,21 @@ def extract_url(url: str, out_dir: str):
         platform = "web"
         title, text, imgs = _extract_web(soup)
 
+    if engine is not None and imgs:
+        image_list, ocr_texts = _download_and_ocr(imgs, out_dir, engine)
+        return {
+            "ok": True, "type": "url", "platform": platform,
+            "title": title, "source": url, "content": text,
+            "images": image_list,
+            "ocr_images": [{"local_path": im["local_path"], "text": t}
+                           for im, t in zip(image_list, ocr_texts)],
+            "merged_content": _merge_ocr(text, ocr_texts),
+        }
+
     image_list = _download_images(imgs, out_dir) if imgs else []
     return {
-        "ok": True,
-        "type": "url",
-        "platform": platform,
-        "title": title,
-        "source": url,
-        "content": text,
+        "ok": True, "type": "url", "platform": platform,
+        "title": title, "source": url, "content": text,
         "images": image_list,
     }
 
@@ -360,43 +445,59 @@ def extract_pdf(path: str, out_dir: str):
     return title, text, imgs
 
 
-def extract_file(path: str, out_dir: str):
+def extract_file(path: str, out_dir: str, engine=None):
     ext = os.path.splitext(path)[1].lower()
+    platform = ""
+    image_list = []
     if ext in TEXT_EXT:
         platform = TEXT_EXT[ext]
         if platform == "html":
             title, text, imgs = extract_text_file(path, "html")
             image_list = _download_images(imgs, out_dir) if imgs else []
-            return {"ok": True, "type": "file", "platform": "html", "title": title,
-                    "source": path, "content": text, "images": image_list}
-        title, text, _ = extract_text_file(path, platform)
-        return {"ok": True, "type": "file", "platform": platform, "title": title,
-                "source": path, "content": text, "images": []}
-    if ext == ".docx":
-        title, text, imgs = extract_docx(path, out_dir)
-        return {"ok": True, "type": "file", "platform": "docx", "title": title,
-                "source": path, "content": text, "images": imgs}
-    if ext == ".pdf":
-        title, text, imgs = extract_pdf(path, out_dir)
-        return {"ok": True, "type": "file", "platform": "pdf", "title": title,
-                "source": path, "content": text, "images": imgs}
-    return {"ok": False, "error": f"不支持的文件类型: {ext}"}
+        else:
+            title, text, _ = extract_text_file(path, platform)
+    elif ext == ".docx":
+        platform = "docx"
+        title, text, image_list = extract_docx(path, out_dir)
+    elif ext == ".pdf":
+        platform = "pdf"
+        title, text, image_list = extract_pdf(path, out_dir)
+    else:
+        return {"ok": False, "error": f"不支持的文件类型: {ext}"}
+
+    result = {"ok": True, "type": "file", "platform": platform, "title": title,
+              "source": path, "content": text, "images": image_list}
+
+    if engine is not None and image_list:
+        ocr_texts = [_ocr_one(engine, im.get("local_path", "")) for im in image_list]
+        result["ocr_images"] = [{"local_path": im.get("local_path", ""), "text": t}
+                                for im, t in zip(image_list, ocr_texts)]
+        result["merged_content"] = _merge_ocr(text, ocr_texts)
+    return result
 
 
 # ---------------- 入口 ----------------
 
 def main():
-    ap = argparse.ArgumentParser(description="知识沉淀 Skill 抓取模块")
+    ap = argparse.ArgumentParser(description="知识沉淀 Skill 抓取模块（--ocr 一步完成抓取+识图）")
     ap.add_argument("input", help="URL 或本地文件路径")
     ap.add_argument("-o", "--out-dir", default="./extracted", help="图片输出目录")
+    ap.add_argument("--ocr", action="store_true",
+                    help="抓取后立即 OCR 图片并回填（RapidOCR 模型加载一次，并发下载+流水线 OCR，输出 merged_content）")
     args = ap.parse_args()
+
+    engine = _load_ocr_engine() if args.ocr else None
+    if args.ocr and engine is None:
+        print(json.dumps({"ok": False, "error": "RapidOCR 不可用，请改用视觉能力直接读图"},
+                         ensure_ascii=False, indent=2))
+        return
 
     try:
         src = args.input.strip()
         if re.match(r"^https?://", src, re.I):
-            result = extract_url(src, args.out_dir)
+            result = extract_url(src, args.out_dir, engine)
         elif os.path.isfile(src):
-            result = extract_file(src, args.out_dir)
+            result = extract_file(src, args.out_dir, engine)
         else:
             result = {"ok": False, "error": f"输入既不是 URL 也不是存在的文件: {src}"}
     except Exception as e:

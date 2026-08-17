@@ -7,7 +7,7 @@
 **喂它任意链接或文件，它嚼碎成可复用的知识，端出一张美观的 HTML 卡片。**
 
 <p>
-  <img src="https://img.shields.io/badge/version-v1.0.0-orange" alt="version">
+  <img src="https://img.shields.io/badge/version-v1.1.0-orange" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.8+-blue" alt="python">
   <img src="https://img.shields.io/badge/OCR-RapidOCR-important" alt="OCR">
@@ -52,12 +52,10 @@
 ```
 Input (link / file)
    │
-   ├─ ① extract.py   → clean text + image list   (WeChat / web / txt / md / docx / pdf)
-   ├─ ② ocr.py       → image → text, merged back   (RapidOCR local backend)
-   ├─ ③ summarize    → structured knowledge JSON   (points / framework / guide)
-   ├─ ④ scene        → application scenarios       (who + scenario + steps)
-   ├─ ⑤ viz.py       → pure HTML visualizations    (mindmap / flowchart / graph / chart)
-   └─ ⑥ template.html → warm glassmorphism HTML card
+   ├─ ① extract.py --ocr → text + images + OCR merged back   (concurrent download + concurrent OCR)
+   ├─ ② summarize        → structured knowledge + scenarios  (single LLM call)
+   ├─ ③ viz.py           → pure HTML visualizations          (mindmap / flowchart / graph / chart)
+   └─ ④ template.html    → warm glassmorphism HTML card
 ```
 
 ### 🚀 Features at a glance
@@ -72,10 +70,8 @@ Input (link / file)
 ### 📦 Quick start
 
 ```bash
-# extract
-python scripts/extract.py "https://mp.weixin.qq.com/s/xxxx" -o ./out
-# OCR (merge image text back)
-python scripts/ocr.py --extract ./extract.json
+# one command: extract + concurrent download + concurrent OCR, merged back
+python scripts/extract.py "https://mp.weixin.qq.com/s/xxxx" -o ./out --ocr
 # generate visualizations (pure HTML fragments)
 python scripts/viz.py ./knowledge.json
 # then assemble into the glassmorphism card using assets/template.html
@@ -87,12 +83,11 @@ python scripts/viz.py ./knowledge.json
 knowledge-eater/
 ├── SKILL.md                  # skill entry (frontmatter + workflow)
 ├── scripts/
-│   ├── extract.py            # extract text + images
-│   ├── ocr.py                # image → text (RapidOCR)
+│   ├── extract.py            # extract + OCR (--ocr, concurrent)
+│   ├── ocr.py                # standalone image → text (RapidOCR)
 │   └── viz.py                # JSON → pure HTML visualization
 ├── references/
-│   ├── summarize-prompt.md   # digest prompt template
-│   ├── scene-prompt.md       # application-scenario prompt
+│   ├── summarize-prompt.md   # digest + scenarios prompt (single call)
 │   ├── visualization-guide.md# pure HTML/CSS viz guide
 │   └── html-template.md      # glassmorphism HTML spec
 ├── assets/template.html      # warm glassmorphism template
@@ -130,12 +125,10 @@ knowledge-eater/
 ```
 输入（链接 / 文件）
    │
-   ├─ ① extract.py   → 正文 + 图片清单      （公众号 / 网页 / txt / md / docx / pdf）
-   ├─ ② ocr.py       → 图片转文字，回填正文  （RapidOCR 本地后端）
-   ├─ ③ 总结         → 结构化知识沉淀 JSON   （要点 / 框架 / 指南）
-   ├─ ④ 场景         → 应用场景              （谁 + 场景 + 步骤）
-   ├─ ⑤ viz.py       → 纯 HTML 可视化        （思维导图 / 流程图 / 关系图 / 柱状图）
-   └─ ⑥ template.html → 暖色毛玻璃 HTML 卡片
+   ├─ ① extract.py --ocr → 正文 + 图片 + OCR 回填   （并发下载 + 并发 OCR）
+   ├─ ② 总结             → 知识沉淀 + 应用场景       （一次 LLM 调用）
+   ├─ ③ viz.py           → 纯 HTML 可视化            （思维导图 / 流程图 / 关系图 / 柱状图）
+   └─ ④ template.html    → 暖色毛玻璃 HTML 卡片
 ```
 
 ### 🚀 功能一览
@@ -150,10 +143,8 @@ knowledge-eater/
 ### 📦 快速开始
 
 ```bash
-# 抓取
-python scripts/extract.py "https://mp.weixin.qq.com/s/xxxx" -o ./out
-# OCR（图片文字回填）
-python scripts/ocr.py --extract ./extract.json
+# 一步完成：抓取 + 并发下载 + 并发 OCR + 回填
+python scripts/extract.py "https://mp.weixin.qq.com/s/xxxx" -o ./out --ocr
 # 生成可视化（纯 HTML 片段）
 python scripts/viz.py ./knowledge.json
 # 再用 assets/template.html 组装成毛玻璃卡片
@@ -165,12 +156,11 @@ python scripts/viz.py ./knowledge.json
 knowledge-eater/
 ├── SKILL.md                  # 技能入口（frontmatter + 工作流）
 ├── scripts/
-│   ├── extract.py            # 抓取正文 + 图片
-│   ├── ocr.py                # 图片转文字（RapidOCR）
+│   ├── extract.py            # 抓取 + OCR（--ocr 并发）
+│   ├── ocr.py                # 独立图片转文字（RapidOCR）
 │   └── viz.py                # JSON → 纯 HTML 可视化
 ├── references/
-│   ├── summarize-prompt.md   # 沉淀总结 Prompt 模板
-│   ├── scene-prompt.md       # 应用场景 Prompt 模板
+│   ├── summarize-prompt.md   # 沉淀 + 场景 Prompt（一次调用）
 │   ├── visualization-guide.md# 纯 HTML/CSS 可视化规范
 │   └── html-template.md      # 毛玻璃 HTML 规范
 ├── assets/template.html      # 暖色毛玻璃模板
@@ -185,6 +175,6 @@ knowledge-eater/
 
 **喂它、嚼碎它、用上它。**
 
-<sub>Licensed under MIT · v1.0.0</sub>
+<sub>Licensed under MIT · v1.1.0</sub>
 
 </div>
