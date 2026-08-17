@@ -20,6 +20,14 @@ description: >-
 
 ## 工作流
 
+### STEP 0 — 首次使用：指定产出存储位置（仅首次）
+- 检查用户级配置 `~/.workbuddy/knowledge-eater.json` 是否存在：
+  - **不存在（首次使用）**：向用户提问，让用户指定知识沉淀产出的**存储根目录**（绝对路径）。
+    用 AskUserQuestion 提供默认候选（如「桌面/知识沉淀」「文档/知识沉淀」），用户也可填自定义路径。
+    把结果写入 `~/.workbuddy/knowledge-eater.json`，格式 `{"output_dir": "<绝对路径>"}`。
+  - **已存在**：读取 `output_dir`，跳过提问。
+- 后续所有产出统一存到 `output_dir`：HTML 存 `<output_dir>/<标题>.html`，图片等素材存 `<output_dir>/assets/`。
+
 ### STEP 1 — 识别输入
 - 判断输入是 **URL**（http/https，含 `mp.weixin.qq.com` 公众号）还是 **本地文件**（txt/md/html/docx/pdf）。
 - 本地文件先确认路径存在；不存在则让用户补全。
@@ -63,11 +71,13 @@ python scripts/extract.py "<链接或文件路径>" -o ./extracted --ocr
 - **居中排版**：`max-width: 860px; margin: 0 auto`。
 - **响应式**：手机竖屏单列、电脑横屏放宽，`@media` 断点 + `clamp()` 字号。
 - 可视化是纯 HTML/CSS 内嵌片段，零依赖、零图片生成、不占内存、离线可开。
+- **产出落盘**：HTML 存到 STEP 0 配置的 `output_dir`（`<output_dir>/<标题>.html`），图片等素材存 `<output_dir>/assets/`。
 - 完成后用 present_files 预览，并保留原文链接与出处。
 
 ## 实现状态
 - [x] v1.0 全链路：抓取 / OCR / 总结 / 可视化 / HTML 模板 / 端到端联调
 - [x] v1.1 优化：summarize+scene 合并为一次 LLM 调用；`extract.py --ocr` 一步完成（并发下载 + 并发 OCR + 模型常驻，约 2x 提速）
+- [x] v1.2 功能：首次使用引导——询问并持久化知识沉淀的存储位置（`~/.workbuddy/knowledge-eater.json`）
 
 ## 边界
 - 仅用于个人学习研究，不绕过付费墙，HTML 保留出处。
